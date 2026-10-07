@@ -1,0 +1,13 @@
+# Exclude data/media files
+server/data/
+**/data/
+
+# Exclude git and OS metadata
+.git
+.gitignore
+.DS_Store
+
+# Exclude local build artifacts or dependencies
+**/bin/
+**/dist/
+**/node_modules/

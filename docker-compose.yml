@@ -1,0 +1,40 @@
+services:
+  media-server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: media-server
+    ports:
+      - target: 10800
+        published: 10800
+        protocol: tcp
+        mode: host
+    volumes:
+      # Maps host folder to /app/data inside the container
+      # Can map to external hard drive space to avoid storing on host machine.
+      - ${HOST_DATA_DIR}:/app/data
+      - ${SSL_CERT_PATH:-./dummy.crt}:/etc/certs/server.crt:ro
+      - ${SSL_KEY_PATH:-./dummy.key}:/etc/certs/server.key:ro
+    restart: unless-stopped
+    environment:
+      - SERVER_HOST=0.0.0.0
+      - SERVER_PORT=10800
+      - DATA_DIR=/app/data
+      - DOWNLOAD_CONCURRENCY=1
+      - LOG_LEVEL=info
+      - APP_ENV=${APP_ENV:-none}
+
+  web:
+    build: ./web
+    container_name: media-server-web
+    ports:
+      - "10803:10803"
+    volumes:
+      - ${SSL_CERT_PATH:-./dummy.crt}:/etc/certs/server.crt:ro
+      - ${SSL_KEY_PATH:-./dummy.key}:/etc/certs/server.key:ro
+    depends_on:
+      - media-server
+    restart: unless-stopped
+    environment:
+      - APP_ENV=${APP_ENV:-none}
+      
