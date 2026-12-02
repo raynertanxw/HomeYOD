@@ -3,7 +3,9 @@ services:
     build:
       context: ./server
       dockerfile: Dockerfile
-    container_name: media-server
+      args:
+        MEDIA_SERVER_PORT: ${MEDIA_SERVER_PORT:-10800}
+    container_name: ${COMPOSE_PROJECT_NAME:-media}-server
     ports:
       - target: ${MEDIA_SERVER_PORT:-10800}
         published: ${MEDIA_SERVER_PORT:-10800}
@@ -26,7 +28,7 @@ services:
 
   web:
     build: ./web
-    container_name: media-server-web
+    container_name: ${COMPOSE_PROJECT_NAME:-media-server}-web
     ports:
       - "${WEB_PORT:-10803}:${WEB_PORT:-10803}"
     volumes:

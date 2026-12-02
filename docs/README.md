@@ -25,6 +25,7 @@ chmod 644 ~/<device>.<tailnet>.ts.net.*
 ````
 - If you do not want to use HTTPs then make sure you set `APP_ENV=dev` and leave `SSL_CERT_PATH` and `SSL_KEY_PATH` empty.
 - `HOST_DATA_DIR` is where on your host machine that you want docker to save files to (this gives control to where you want the large downlaoded video files to live in. It's also where the database and subtitles and thumbnail data live in as well. This is useful for example in raspberry pi setups where you want to direct storage to an external HDD instead of defaulting to docker volumes etc.) This path must be absolute path.
+- If you want to run multiple instances of the HomeYOD backend on the same machine, modify the `COMPOSE_PROJECT_NAME`, `HOST_DATA_DIR`, `MEDIA_SERVER_PORT`, and `WEB_PORT` to be different. So that the docker container names, video database, and ports do not clash. 
 
 Ensure that you NEVER commit the .env file nor .crt or .key for your security. You can always regenrate them again.
 
