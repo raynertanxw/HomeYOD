@@ -48,7 +48,12 @@ class LibraryViewController: UIViewController, UISearchBarDelegate, UICollection
     
     private let filterButton: UIButton = {
         let btn = UIButton(type: .system)
-        btn.setImage(UIImage(systemName: "arrow.down.circle"), for: .normal)
+        let symbolConfig = UIImage.SymbolConfiguration(pointSize: 26, weight: .regular)
+        let image = UIImage(systemName: "arrow.down.circle", withConfiguration: symbolConfig)
+        btn.setImage(image, for: .normal)
+        btn.contentHorizontalAlignment = .fill
+        btn.contentVerticalAlignment = .fill
+        btn.imageView?.contentMode = .scaleAspectFit
         return btn
     }()
     
@@ -127,14 +132,14 @@ class LibraryViewController: UIViewController, UISearchBarDelegate, UICollection
         
         let guide = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
-            searchBar.topAnchor.constraint(equalTo: guide.topAnchor),
+            searchBar.topAnchor.constraint(equalTo: guide.topAnchor, constant: -16),
             searchBar.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 12),
             
             filterButton.centerYAnchor.constraint(equalTo: searchBar.centerYAnchor),
             filterButton.leadingAnchor.constraint(equalTo: searchBar.trailingAnchor),
             filterButton.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -12),
-            filterButton.widthAnchor.constraint(equalToConstant: 32),
-            filterButton.heightAnchor.constraint(equalToConstant: 32),
+            filterButton.widthAnchor.constraint(equalToConstant: 36),
+            filterButton.heightAnchor.constraint(equalToConstant: 36),
             
             collectionView.topAnchor.constraint(equalTo: searchBar.bottomAnchor),
             collectionView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -237,7 +242,8 @@ class LibraryViewController: UIViewController, UISearchBarDelegate, UICollection
     @objc private func toggleOfflineFilter() {
         isOfflineOnly.toggle()
         let iconName = isOfflineOnly ? "arrow.down.circle.fill" : "arrow.down.circle"
-        filterButton.setImage(UIImage(systemName: iconName), for: .normal)
+        let symbolConfig = UIImage.SymbolConfiguration(pointSize: 26, weight: .regular)
+        filterButton.setImage(UIImage(systemName: iconName, withConfiguration: symbolConfig), for: .normal)
         loadLocalData(query: searchBar.text)
     }
     

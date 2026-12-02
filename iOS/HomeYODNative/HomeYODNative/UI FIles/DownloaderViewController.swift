@@ -155,7 +155,7 @@ class DownloaderViewController: UIViewController, UITableViewDataSource, UITable
             inputStack.topAnchor.constraint(equalTo: guide.topAnchor),
             inputStack.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: 12),
             inputStack.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -12),
-            inputStack.heightAnchor.constraint(equalToConstant: 32),
+            inputStack.heightAnchor.constraint(equalToConstant: 36),
             
             pasteButton.widthAnchor.constraint(equalTo: pasteButton.heightAnchor),
             downloadButton.widthAnchor.constraint(equalTo: downloadButton.heightAnchor),

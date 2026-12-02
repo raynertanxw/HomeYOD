@@ -33,11 +33,23 @@ class MainTabBarController: UITabBarController {
         settingsVC.title = "Settings"
         settingsVC.tabBarItem = UITabBarItem(title: "Settings", image: UIImage(systemName: "gear"), tag: 2)
         
-        viewControllers = [
+        let navAppearance = UINavigationBarAppearance()
+        navAppearance.configureWithDefaultBackground()
+        
+        let navControllers = [
             UINavigationController(rootViewController: downloaderVC),
             UINavigationController(rootViewController: libraryVC),
             UINavigationController(rootViewController: settingsVC),
         ]
+        
+        for nav in navControllers {
+            nav.navigationBar.prefersLargeTitles = false
+            nav.navigationBar.standardAppearance = navAppearance
+            nav.navigationBar.scrollEdgeAppearance = navAppearance
+            nav.navigationBar.compactAppearance = navAppearance
+        }
+        
+        viewControllers = navControllers
         self.selectedIndex = ConfigManager.shared.defaultTabIndex
     }
     
