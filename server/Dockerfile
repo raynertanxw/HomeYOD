@@ -36,6 +36,7 @@ RUN pip install --break-system-packages "yt-dlp[default,curl-cffi]"
 
 COPY --from=builder /app/media-server .
 
-EXPOSE 10800
+ARG MEDIA_SERVER_PORT=10800
+EXPOSE ${MEDIA_SERVER_PORT}
 
 CMD ["./media-server"]

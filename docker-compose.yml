@@ -5,8 +5,8 @@ services:
       dockerfile: Dockerfile
     container_name: media-server
     ports:
-      - target: 10800
-        published: 10800
+      - target: ${MEDIA_SERVER_PORT:-10800}
+        published: ${MEDIA_SERVER_PORT:-10800}
         protocol: tcp
         mode: host
     volumes:
@@ -18,7 +18,7 @@ services:
     restart: unless-stopped
     environment:
       - SERVER_HOST=0.0.0.0
-      - SERVER_PORT=10800
+      - SERVER_PORT=${MEDIA_SERVER_PORT:-10800}
       - DATA_DIR=/app/data
       - DOWNLOAD_CONCURRENCY=1
       - LOG_LEVEL=info
@@ -28,7 +28,7 @@ services:
     build: ./web
     container_name: media-server-web
     ports:
-      - "10803:10803"
+      - "${WEB_PORT:-10803}:${WEB_PORT:-10803}"
     volumes:
       - ${SSL_CERT_PATH:-./dummy.crt}:/etc/certs/server.crt:ro
       - ${SSL_KEY_PATH:-./dummy.key}:/etc/certs/server.key:ro
@@ -37,4 +37,5 @@ services:
     restart: unless-stopped
     environment:
       - APP_ENV=${APP_ENV:-none}
-      
+      - WEB_PORT=${WEB_PORT:-10803}
+      - MEDIA_SERVER_PORT=${MEDIA_SERVER_PORT:-10800}
