@@ -125,6 +125,7 @@ class DownloaderViewController: UIViewController, UITableViewDataSource, UITable
     @objc private func pasteTapped() {
         if let clipboardString = UIPasteboard.general.string {
             urlTextField.text = clipboardString
+            quickDownloadTapped()
         }
     }
     
@@ -175,7 +176,9 @@ class DownloaderViewController: UIViewController, UITableViewDataSource, UITable
               let baseURL = NetworkManager.baseURL else { return }
         
         downloadButton.isEnabled = false
-        downloadButton.setTitle("Checking...", for: .normal)
+        pasteButton.isEnabled = false
+        urlTextField.isEnabled = false
+        downloadButton.configuration?.showsActivityIndicator = true
         view.endEditing(true)
         
         let inspectRequest = NetworkManager.buildInspectRequest(baseURL: baseURL, urlString: urlString)
@@ -222,7 +225,9 @@ class DownloaderViewController: UIViewController, UITableViewDataSource, UITable
     private func resetButton() {
         DispatchQueue.main.async {
             self.downloadButton.isEnabled = true
-            self.downloadButton.setTitle("Quick Download", for: .normal)
+            self.pasteButton.isEnabled = true
+            self.urlTextField.isEnabled = true
+            self.downloadButton.configuration?.showsActivityIndicator = false
         }
     }
     
