@@ -84,20 +84,6 @@ class DownloaderViewController: UIViewController, UITableViewDataSource, UITable
         stopPolling()
     }
     
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        
-        if view.bounds.width > 600 {
-            tableView.cellLayoutMarginsFollowReadableWidth = false
-            let columnX = columnGuide.layoutFrame.minX
-            let margin = max(0, columnX - 32) // NOTE: Offset margin of 20 and inset of 12
-            tableView.layoutMargins = UIEdgeInsets(top: 0, left: margin, bottom: 0, right: margin)
-        } else {
-            tableView.cellLayoutMarginsFollowReadableWidth = true
-            tableView.layoutMargins = view.layoutMargins
-        }
-    }
-    
     private func setupUI() {
         title = "Downloader"
         
@@ -154,8 +140,8 @@ class DownloaderViewController: UIViewController, UITableViewDataSource, UITable
             columnGuide.widthAnchor.constraint(lessThanOrEqualToConstant: 600),
             
             inputStack.topAnchor.constraint(equalTo: guide.topAnchor),
-            inputStack.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: 12),
-            inputStack.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -12),
+            inputStack.leadingAnchor.constraint(equalTo: columnGuide.leadingAnchor, constant: 12),
+            inputStack.trailingAnchor.constraint(equalTo: columnGuide.trailingAnchor, constant: -12),
             inputStack.heightAnchor.constraint(equalToConstant: 36),
             
             pasteButton.widthAnchor.constraint(equalTo: pasteButton.heightAnchor),
