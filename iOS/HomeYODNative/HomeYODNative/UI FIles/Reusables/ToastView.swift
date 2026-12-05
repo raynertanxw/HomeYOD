@@ -20,10 +20,11 @@ class ToastView: UIView {
         toastView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(toastView)
         
+        let guide = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
-            toastView.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            toastView.centerXAnchor.constraint(equalTo: guide.centerXAnchor),
             toastView.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -16),
-            toastView.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, constant: -40)
+            toastView.widthAnchor.constraint(lessThanOrEqualTo: guide.widthAnchor, constant: -40)
         ])
         
         toastView.animateIn(duration: duration)
