@@ -9,8 +9,14 @@ import UIKit
 
 class ToastView: UIView {
     
-    static func show(message: String, in view: UIView, bottomAnchor: NSLayoutYAxisAnchor) {
-        let toastView = ToastView(message: message)
+    static func show(
+        message: String,
+        in view: UIView,
+        bottomAnchor: NSLayoutYAxisAnchor,
+        duration: TimeInterval = 1.5,
+        fadeDuration: TimeInterval = 0.3
+    ) {
+        let toastView = ToastView(message: message, fadeDuration: fadeDuration)
         toastView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(toastView)
         
@@ -20,10 +26,15 @@ class ToastView: UIView {
             toastView.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, constant: -40)
         ])
         
-        toastView.animateIn()
+        toastView.animateIn(duration: duration)
     }
     
-    private init(message: String) {
+    private let fadeDuration: TimeInterval
+    private var dismissWorkItem: DispatchWorkItem?
+    private var isDismissing = false
+    
+    private init(message: String, fadeDuration: TimeInterval) {
+        self.fadeDuration = fadeDuration
         super.init(frame: .zero)
         
         backgroundColor = UIColor.secondarySystemGroupedBackground.withAlphaComponent(0.95)
@@ -59,29 +70,35 @@ class ToastView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
     
-    private func animateIn() {
+    private func animateIn(duration: TimeInterval) {
         alpha = 0
         transform = CGAffineTransform(translationX: 0, y: 20)
         
-        UIView.animate(withDuration: 0.3, delay: 0, options: .curveEaseOut) {
+        UIView.animate(withDuration: fadeDuration, delay: 0, options: .curveEaseOut) {
             self.alpha = 1
             self.transform = .identity
         }
         
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+        let item = DispatchWorkItem { [weak self] in
             self?.animateOut()
         }
+        dismissWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: item)
     }
     
     @objc private func handleTap() {
+        dismissWorkItem?.cancel()
         animateOut(fast: true)
     }
     
     private func animateOut(fast: Bool = false) {
-        let duration = fast ? 0.15 : 0.3
+        guard !isDismissing else { return }
+        isDismissing = true
+        
+        let outDuration = fast ? min(0.15, fadeDuration) : fadeDuration
         let targetTransform = fast ? CGAffineTransform(scaleX: 0.9, y: 0.9) : CGAffineTransform(translationX: 0, y: 20)
         
-        UIView.animate(withDuration: duration, delay: 0, options: .curveEaseIn, animations: {
+        UIView.animate(withDuration: outDuration, delay: 0, options: .curveEaseIn, animations: {
             self.alpha = 0
             self.transform = targetTransform
         }) { _ in
@@ -91,7 +108,13 @@ class ToastView: UIView {
 }
 
 extension UIViewController {
-    func showToast(message: String) {
-        ToastView.show(message: message, in: self.view, bottomAnchor: self.view.safeAreaLayoutGuide.bottomAnchor)
+    func showToast(message: String, duration: TimeInterval = 1.5, fadeDuration: TimeInterval = 0.3) {
+        ToastView.show(
+            message: message,
+            in: self.view,
+            bottomAnchor: self.view.safeAreaLayoutGuide.bottomAnchor,
+            duration: duration,
+            fadeDuration: fadeDuration
+        )
     }
 }
