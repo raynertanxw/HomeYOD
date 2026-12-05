@@ -31,7 +31,8 @@ class ResumablePlayerViewController: AVPlayerViewController {
     }
     
     @objc private func playerDidFinishPlaying(_ notification: Notification) {
-        guard let endedItem = notification.object as? AVPlayerItem,
+        guard ConfigManager.shared.autoDismissAfterPlayed,
+              let endedItem = notification.object as? AVPlayerItem,
               endedItem == player?.currentItem else { return }
         
         didFinishToEnd = true

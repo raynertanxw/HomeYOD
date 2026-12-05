@@ -38,6 +38,8 @@ class ConfigManager {
     // MARK: - Playback Settings
     private let smartRotateKey = "usage_smart_rotate"
     private let smartRotatePrefLandscapeRightKey = "usage_smart_rotate_pref_landscape_right"
+    private let autoDismissAfterPlayedKey = "auto_dimiss_after_played"
+    private let promptDeleteAfterPlayedKey = "prompt_delete_after_played"
     
     var smartRotateEnabled: Bool {
         get { UserDefaults.standard.object(forKey: smartRotateKey) as? Bool ?? true }
@@ -47,6 +49,16 @@ class ConfigManager {
     var preferLandscapeRight: Bool {
         get { UserDefaults.standard.object(forKey: smartRotatePrefLandscapeRightKey) as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: smartRotatePrefLandscapeRightKey) }
+    }
+    
+    var autoDismissAfterPlayed: Bool {
+        get { UserDefaults.standard.object(forKey: autoDismissAfterPlayedKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: autoDismissAfterPlayedKey) }
+    }
+    
+    var promptDeleteAfterPlayed: Bool {
+        get { UserDefaults.standard.object(forKey: promptDeleteAfterPlayedKey) as? Bool ?? false }
+        set { UserDefaults.standard.set(newValue, forKey: promptDeleteAfterPlayedKey) }
     }
     
     // MARK: - App Settings

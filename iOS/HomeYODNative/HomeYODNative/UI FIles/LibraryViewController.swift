@@ -480,7 +480,9 @@ class LibraryViewController: UIViewController, UISearchBarDelegate, UICollection
                 self?.setPlaybackLoading(isLoading)
             },
             onFinishedPlaying: { [weak self] finishedItem in
-                self?.confirmDelete(item: finishedItem)
+                if ConfigManager.shared.promptDeleteAfterPlayed {
+                    self?.confirmDelete(item: finishedItem)
+                }
             }
         )
     }

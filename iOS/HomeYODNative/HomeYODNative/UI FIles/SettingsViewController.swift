@@ -94,6 +94,22 @@ class SettingsViewController: UIViewController {
         return label
     }()
     private let landscapePreferenceControl = UISegmentedControl(items: ["Left", "Right"])
+    private let autoDismissAfterPlayedLabel: UILabel = {
+        let label = UILabel()
+        label.text = "Auto Dismiss On Finish"
+        label.font = .systemFont(ofSize: 16, weight: .medium)
+        label.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        return label
+    }()
+    private let autoDismissAfterPlayedSwitch = UISwitch()
+    private let promptDeleteAfterPlayedLabel: UILabel = {
+        let label = UILabel()
+        label.text = "Prompt Delete On Finish"
+        label.font = .systemFont(ofSize: 16, weight: .medium)
+        label.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        return label
+    }()
+    private let promptDeleteAfterPlayedSwitch = UISwitch()
     
     // MARK: - UI Components: Server Configuration
     private let serverSectionLabel: UILabel = {
@@ -185,7 +201,11 @@ class SettingsViewController: UIViewController {
         smartRotateSwitch.addTarget(self, action: #selector(smartRotateToggled), for: .valueChanged)
         let landscapePrefRow = createStackView([landscapePreferenceLabel, landscapePreferenceControl], axis: .horizontal)
         landscapePreferenceControl.addTarget(self, action: #selector(landscapePreferenceChanged), for: .valueChanged)
-        let playbackStack = createStackView([playbackSectionLabel, smartRotateRow, landscapePrefRow],
+        let autoDismissAfterPlayedRow = createStackView([autoDismissAfterPlayedLabel, autoDismissAfterPlayedSwitch], axis: .horizontal)
+        autoDismissAfterPlayedSwitch.addTarget(self, action: #selector(autoDismissAfterPlayedToggled), for: .valueChanged)
+        let promptDeleteAfterPlayedRow = createStackView([promptDeleteAfterPlayedLabel, promptDeleteAfterPlayedSwitch], axis: .horizontal)
+        promptDeleteAfterPlayedSwitch.addTarget(self, action: #selector(promptDeleteAfterPlayedToggled), for: .valueChanged)
+        let playbackStack = createStackView([playbackSectionLabel, smartRotateRow, landscapePrefRow, autoDismissAfterPlayedRow, promptDeleteAfterPlayedRow],
                                             axis: .vertical, alignment: .fill)
         
         
@@ -295,7 +315,10 @@ class SettingsViewController: UIViewController {
         
         smartRotateSwitch.isOn = config.smartRotateEnabled
         landscapePreferenceControl.selectedSegmentIndex = config.preferLandscapeRight ? 1 : 0
+        autoDismissAfterPlayedSwitch.isOn = config.autoDismissAfterPlayed
+        promptDeleteAfterPlayedSwitch.isOn = config.promptDeleteAfterPlayed
         updateLandscapePreferenceUI()
+        updatePromptDeleteAfterPlayedUI()
     }
     
     // MARK: - Auto-Saving Actions
@@ -330,9 +353,23 @@ class SettingsViewController: UIViewController {
         ConfigManager.shared.preferLandscapeRight = (landscapePreferenceControl.selectedSegmentIndex == 1)
     }
     
+    @objc private func autoDismissAfterPlayedToggled() {
+        ConfigManager.shared.autoDismissAfterPlayed = autoDismissAfterPlayedSwitch.isOn
+        updatePromptDeleteAfterPlayedUI()
+    }
+    
+    @objc private func promptDeleteAfterPlayedToggled() {
+        ConfigManager.shared.promptDeleteAfterPlayed = promptDeleteAfterPlayedSwitch.isOn
+    }
+    
     private func updateLandscapePreferenceUI() {
         landscapePreferenceControl.isEnabled = smartRotateSwitch.isOn
         landscapePreferenceLabel.alpha = smartRotateSwitch.isOn ? 1.0 : 0.5
+    }
+    
+    private func updatePromptDeleteAfterPlayedUI() {
+        promptDeleteAfterPlayedSwitch.isEnabled = autoDismissAfterPlayedSwitch.isOn
+        promptDeleteAfterPlayedLabel.alpha = autoDismissAfterPlayedSwitch.isOn ? 1.0 : 0.5
     }
     
     // MARK: - Server Configuration Actions
