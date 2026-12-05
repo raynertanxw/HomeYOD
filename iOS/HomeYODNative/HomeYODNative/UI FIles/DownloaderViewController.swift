@@ -110,7 +110,7 @@ class DownloaderViewController: UIViewController, UITableViewDataSource, UITable
     
     @objc private func pasteTapped() {
         if let clipboardString = UIPasteboard.general.string {
-            urlTextField.text = clipboardString
+            urlTextField.text = CommonUtils.cleanVideoURLString(clipboardString)
             quickDownloadTapped()
         }
     }

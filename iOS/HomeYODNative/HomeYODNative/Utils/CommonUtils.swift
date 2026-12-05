@@ -29,4 +29,20 @@ struct CommonUtils {
         return m > 0 ? "\(m)m \(s)s" : "\(s)s"
     }
     
+    static func cleanVideoURLString(_ rawString: String) -> String {
+        let trimmed = rawString.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        // For youtube.com/watch?v=<id>&..., strip from the first '&' onwards so 'v=' stays intact
+        if trimmed.contains("youtube.com/watch"), let ampRange = trimmed.range(of: "&") {
+            return String(trimmed[..<ampRange.lowerBound])
+        }
+
+        // For youtu.be/<id>?si=... or other links, strip from '?' or '&' onwards
+        if let cutIndex = [trimmed.firstIndex(of: "?"), trimmed.firstIndex(of: "&")].compactMap({ $0 }).min() {
+            return String(trimmed[..<cutIndex])
+        }
+
+        return trimmed
+    }
+    
 }
