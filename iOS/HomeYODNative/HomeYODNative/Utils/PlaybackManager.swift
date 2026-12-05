@@ -12,16 +12,35 @@ import CoreMedia
 class PlaybackManager {
     static let shared = PlaybackManager()
     
-    func play(item: MediaItem, subtitleLang: String?, from viewController: UIViewController, loadingHandler: @escaping (Bool) -> Void) {
+    func play(
+        item: MediaItem,
+        subtitleLang: String?,
+        from viewController: UIViewController,
+        loadingHandler: @escaping (Bool) -> Void,
+        onFinishedPlaying: ((MediaItem) -> Void)? = nil
+    ) {
         let isLocal = item.isOffline && item.localVideoPath != nil
         
         if isLocal {
             guard let localVideoURL = OfflineManager.shared.localVideoURL(for: item) else { return }
             
             if subtitleLang != nil, let localSubURL = OfflineManager.shared.localSubtitleURL(for: item) {
-                prepareComposedPlayback(for: item, videoURL: localVideoURL, subtitleURL: localSubURL, isLocal: true, from: viewController, loadingHandler: loadingHandler)
+                prepareComposedPlayback(
+                    for: item,
+                    videoURL: localVideoURL,
+                    subtitleURL: localSubURL,
+                    isLocal: true,
+                    from: viewController,
+                    loadingHandler: loadingHandler,
+                    onFinishedPlaying: onFinishedPlaying
+                )
             } else {
-                presentResumablePlayer(for: item, playerItem: AVPlayerItem(url: localVideoURL), from: viewController)
+                presentResumablePlayer(
+                    for: item,
+                    playerItem: AVPlayerItem(url: localVideoURL),
+                    from: viewController,
+                    onFinishedPlaying: onFinishedPlaying
+                )
             }
         } else {
             guard let id = item.id, let baseURL = NetworkManager.baseURL else { return }
@@ -29,7 +48,15 @@ class PlaybackManager {
             
             if let lang = subtitleLang {
                 let subURL = NetworkManager.buildSubtitleURL(baseURL: baseURL, id: id, lang: lang)
-                prepareComposedPlayback(for: item, videoURL: streamURL, subtitleURL: subURL, isLocal: false, from: viewController, loadingHandler: loadingHandler)
+                prepareComposedPlayback(
+                    for: item,
+                    videoURL: streamURL,
+                    subtitleURL: subURL,
+                    isLocal: false,
+                    from: viewController,
+                    loadingHandler: loadingHandler,
+                    onFinishedPlaying: onFinishedPlaying
+                )
             } else {
                 loadingHandler(true)
                 
@@ -38,14 +65,27 @@ class PlaybackManager {
                     _ = try? await asset.load(.isPlayable)
                     DispatchQueue.main.async {
                         loadingHandler(false)
-                        self.presentResumablePlayer(for: item, playerItem: AVPlayerItem(asset: asset), from: viewController)
+                        self.presentResumablePlayer(
+                            for: item,
+                            playerItem: AVPlayerItem(asset: asset),
+                            from: viewController,
+                            onFinishedPlaying: onFinishedPlaying
+                        )
                     }
                 }
             }
         }
     }
     
-    private func prepareComposedPlayback(for item: MediaItem, videoURL: URL, subtitleURL: URL, isLocal: Bool, from viewController: UIViewController, loadingHandler: @escaping (Bool) -> Void) {
+    private func prepareComposedPlayback(
+        for item: MediaItem,
+        videoURL: URL,
+        subtitleURL: URL,
+        isLocal: Bool,
+        from viewController: UIViewController,
+        loadingHandler: @escaping (Bool) -> Void,
+        onFinishedPlaying: ((MediaItem) -> Void)?
+    ) {
         loadingHandler(true)
         
         Task {
@@ -91,7 +131,12 @@ class PlaybackManager {
                 
                 DispatchQueue.main.async {
                     loadingHandler(false)
-                    self.presentResumablePlayer(for: item, playerItem: playerItem, from: viewController)
+                    self.presentResumablePlayer(
+                        for: item,
+                        playerItem: playerItem,
+                        from: viewController,
+                        onFinishedPlaying: onFinishedPlaying
+                    )
                 }
                 
             } catch {
@@ -105,7 +150,12 @@ class PlaybackManager {
         }
     }
     
-    private func presentResumablePlayer(for item: MediaItem, playerItem: AVPlayerItem, from viewController: UIViewController) {
+    private func presentResumablePlayer(
+        for item: MediaItem,
+        playerItem: AVPlayerItem,
+        from viewController: UIViewController,
+        onFinishedPlaying: ((MediaItem) -> Void)?
+    ) {
         let titleMetadata = AVMutableMetadataItem()
         titleMetadata.identifier = .commonIdentifierTitle
         titleMetadata.value = (item.title ?? "Unknown Video Title") as NSString
@@ -117,6 +167,7 @@ class PlaybackManager {
         let vc = ResumablePlayerViewController()
         vc.player = player
         vc.mediaItem = item
+        vc.onFinishedPlaying = onFinishedPlaying
         
         if item.lastPlaybackTime > 0 {
             let targetTime = CMTime(seconds: item.lastPlaybackTime, preferredTimescale: 600)

@@ -11,6 +11,41 @@ import AVKit
 class ResumablePlayerViewController: AVPlayerViewController {
     var mediaItem: MediaItem?
     var isPortraitVideo: Bool = false
+    var onFinishedPlaying: ((MediaItem) -> Void)?
+    
+    private var didFinishToEnd = false
+    
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+    }
+    
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(playerDidFinishPlaying(_:)),
+            name: .AVPlayerItemDidPlayToEndTime,
+            object: nil
+        )
+    }
+    
+    @objc private func playerDidFinishPlaying(_ notification: Notification) {
+        guard let endedItem = notification.object as? AVPlayerItem,
+              endedItem == player?.currentItem else { return }
+        
+        didFinishToEnd = true
+        
+        if let item = mediaItem {
+            item.lastPlaybackTime = 0
+            CoreDataHelper.shared.saveContext()
+        }
+        
+        dismiss(animated: true) { [weak self] in
+            guard let item = self?.mediaItem else { return }
+            self?.onFinishedPlaying?(item)
+        }
+    }
     
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
         guard ConfigManager.shared.smartRotateEnabled else {
@@ -38,7 +73,7 @@ class ResumablePlayerViewController: AVPlayerViewController {
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         
-        guard let item = mediaItem, let player = player else { return }
+        guard !didFinishToEnd, let item = mediaItem, let player = player else { return }
         
         let currentTime = player.currentTime().seconds
         let duration = player.currentItem?.duration.seconds ?? 0

@@ -472,9 +472,17 @@ class LibraryViewController: UIViewController, UISearchBarDelegate, UICollection
     }
     
     private func playVideo(item: MediaItem, subtitleLang: String?) {
-        PlaybackManager.shared.play(item: item, subtitleLang: subtitleLang, from: self) { [weak self] isLoading in
-            self?.setPlaybackLoading(isLoading)
-        }
+        PlaybackManager.shared.play(
+            item: item,
+            subtitleLang: subtitleLang,
+            from: self,
+            loadingHandler: { [weak self] isLoading in
+                self?.setPlaybackLoading(isLoading)
+            },
+            onFinishedPlaying: { [weak self] finishedItem in
+                self?.confirmDelete(item: finishedItem)
+            }
+        )
     }
     
     private func confirmDelete(item: MediaItem) {
