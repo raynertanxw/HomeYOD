@@ -7,6 +7,10 @@
 
 import UIKit
 
+private struct DownloadAPIErrorResponse: Decodable {
+    let error: String?
+}
+
 class DownloaderViewController: UIViewController, UITableViewDataSource, UITableViewDelegate, UITextFieldDelegate {
     
     private let urlTextField: UITextField = {
@@ -37,7 +41,7 @@ class DownloaderViewController: UIViewController, UITableViewDataSource, UITable
         var config = UIButton.Configuration.gray()
         config.image = UIImage(systemName: "arrow.down")
         config.preferredSymbolConfigurationForImage = .init(pointSize: 14, weight: .regular)
-
+        
         let btn = UIButton(configuration: config)
         btn.layer.cornerRadius = 8
         btn.clipsToBounds = true
@@ -64,7 +68,7 @@ class DownloaderViewController: UIViewController, UITableViewDataSource, UITable
     }()
     
     let columnGuide = UILayoutGuide()
-
+    
     private var jobs: [DownloadJob] = []
     private var pollingTimer: Timer?
     
@@ -146,7 +150,7 @@ class DownloaderViewController: UIViewController, UITableViewDataSource, UITable
             
             pasteButton.widthAnchor.constraint(equalTo: pasteButton.heightAnchor),
             downloadButton.widthAnchor.constraint(equalTo: downloadButton.heightAnchor),
-
+            
             tableView.topAnchor.constraint(equalTo: inputStack.bottomAnchor, constant: 12),
             tableView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             tableView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -170,10 +174,40 @@ class DownloaderViewController: UIViewController, UITableViewDataSource, UITable
         let inspectRequest = NetworkManager.buildInspectRequest(baseURL: baseURL, urlString: urlString)
         URLSession.shared.dataTask(with: inspectRequest) { [weak self] data, response, error in
             DispatchQueue.main.async {
-                guard let self = self, let data = data else { self?.resetButton(); return }
+                guard let self = self else { return }
                 
-                if let httpResp = response as? HTTPURLResponse, httpResp.statusCode == 409 {
-                    self.showAlert(title: "Already Downloaded", message: "This video is already in your media library.")
+                if let error = error {
+                    let nsError = error as NSError
+                    self.resetButton()
+                    if nsError.code != NSURLErrorCancelled {
+                        self.showAlert(title: "Download Error", message: error.localizedDescription)
+                    }
+                    return
+                }
+                
+                let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
+                let serverError = data.flatMap { try? JSONDecoder().decode(DownloadAPIErrorResponse.self, from: $0).error }
+                
+                if statusCode == 409 {
+                    let msg = serverError?.isEmpty == false
+                    ? serverError!
+                    : "This media has already been downloaded and exists in your library."
+                    self.showAlert(title: "Already in Library", message: msg)
+                    self.resetButton()
+                    return
+                }
+                
+                if !(200...299).contains(statusCode) {
+                    let msg = serverError?.isEmpty == false
+                    ? serverError!
+                    : "Server rejected inspection (HTTP \(statusCode))."
+                    self.showAlert(title: "Cannot Download", message: msg)
+                    self.resetButton()
+                    return
+                }
+                
+                guard let data = data else {
+                    self.showAlert(title: "Cannot Download", message: "Empty response from server.")
                     self.resetButton()
                     return
                 }
@@ -181,7 +215,10 @@ class DownloaderViewController: UIViewController, UITableViewDataSource, UITable
                 do {
                     let inspectData = try JSONDecoder().decode(InspectResponse.self, from: data)
                     if inspectData.already_exists == true {
-                        self.showAlert(title: "Already Downloaded", message: "This video is already in your media library.")
+                        let msg = serverError?.isEmpty == false
+                        ? serverError!
+                        : "This media has already been downloaded and exists in your library."
+                        self.showAlert(title: "Already in Library", message: msg)
                         self.resetButton()
                         return
                     }
@@ -189,7 +226,7 @@ class DownloaderViewController: UIViewController, UITableViewDataSource, UITable
                     self.startActualDownload(videoURL: urlString, title: inspectData.title ?? "")
                     
                 } catch {
-                    self.showAlert(title: "Error", message: "Failed to parse URL.")
+                    self.showAlert(title: "Error", message: serverError ?? "Failed to parse server response.")
                     self.resetButton()
                 }
             }
@@ -197,13 +234,37 @@ class DownloaderViewController: UIViewController, UITableViewDataSource, UITable
     }
     
     private func startActualDownload(videoURL: String, title: String) {
-        guard let baseURL = NetworkManager.baseURL else { return }
+        guard let baseURL = NetworkManager.baseURL else {
+            resetButton()
+            return
+        }
         let downloadRequest = NetworkManager.buildDownloadRequest(baseURL: baseURL, videoURL: videoURL, title: title)
-        URLSession.shared.dataTask(with: downloadRequest) { [weak self] data, response, _ in
+        URLSession.shared.dataTask(with: downloadRequest) { [weak self] data, response, error in
             DispatchQueue.main.async {
-                self?.resetButton()
-                self?.urlTextField.text = ""
-                self?.fetchDownloadStatuses()
+                guard let self = self else { return }
+                self.resetButton()
+                
+                if let error = error {
+                    let nsError = error as NSError
+                    if nsError.code != NSURLErrorCancelled {
+                        self.showAlert(title: "Download Error", message: error.localizedDescription)
+                    }
+                    return
+                }
+                
+                let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
+                let serverError = data.flatMap { try? JSONDecoder().decode(DownloadAPIErrorResponse.self, from: $0).error }
+                
+                if !(200...299).contains(statusCode) {
+                    let msg = serverError?.isEmpty == false
+                    ? serverError!
+                    : "Server rejected download request (HTTP \(statusCode))."
+                    self.showAlert(title: "Cannot Download", message: msg)
+                    return
+                }
+                
+                self.urlTextField.text = ""
+                self.fetchDownloadStatuses()
             }
         }.resume()
     }
