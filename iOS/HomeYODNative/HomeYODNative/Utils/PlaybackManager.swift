@@ -164,6 +164,9 @@ class PlaybackManager {
         playerItem.externalMetadata = [titleMetadata]
         
         let player = AVPlayer(playerItem: playerItem)
+        let speed = ConfigManager.shared.defaultPlaybackSpeed
+        player.defaultRate = speed
+        
         let vc = ResumablePlayerViewController()
         vc.player = player
         vc.mediaItem = item
@@ -178,7 +181,10 @@ class PlaybackManager {
             let isPortraitVideo = await determineIfPortrait(asset: playerItem.asset)
             DispatchQueue.main.async {
                 vc.isPortraitVideo = isPortraitVideo
-                viewController.present(vc, animated: true) { player.play() }
+                viewController.present(vc, animated: true) {
+                    player.play()
+                    player.rate = speed
+                }
             }
         }
     }

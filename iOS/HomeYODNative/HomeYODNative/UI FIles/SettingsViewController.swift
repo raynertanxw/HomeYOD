@@ -110,6 +110,23 @@ class SettingsViewController: UIViewController {
         return label
     }()
     private let promptDeleteAfterPlayedSwitch = UISwitch()
+    private let defaultSpeedLabel: UILabel = {
+        let label = UILabel()
+        label.text = "Default Speed"
+        label.font = .systemFont(ofSize: 16, weight: .medium)
+        label.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        return label
+    }()
+    private let defaultSpeedButton: UIButton = {
+        var config = UIButton.Configuration.gray()
+        config.cornerStyle = .medium
+        config.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12)
+        let btn = UIButton(configuration: config)
+        btn.showsMenuAsPrimaryAction = true
+        btn.changesSelectionAsPrimaryAction = true
+        btn.setContentHuggingPriority(.required, for: .horizontal)
+        return btn
+    }()
     
     // MARK: - UI Components: Server Configuration
     private let serverSectionLabel: UILabel = {
@@ -205,8 +222,15 @@ class SettingsViewController: UIViewController {
         autoDismissAfterPlayedSwitch.addTarget(self, action: #selector(autoDismissAfterPlayedToggled), for: .valueChanged)
         let promptDeleteAfterPlayedRow = createStackView([promptDeleteAfterPlayedLabel, promptDeleteAfterPlayedSwitch], axis: .horizontal)
         promptDeleteAfterPlayedSwitch.addTarget(self, action: #selector(promptDeleteAfterPlayedToggled), for: .valueChanged)
-        let playbackStack = createStackView([playbackSectionLabel, smartRotateRow, landscapePrefRow, autoDismissAfterPlayedRow, promptDeleteAfterPlayedRow],
-                                            axis: .vertical, alignment: .fill)
+        let defaultSpeedRow = createStackView([defaultSpeedLabel, defaultSpeedButton], axis: .horizontal)
+        let playbackStack = createStackView([
+            playbackSectionLabel,
+            smartRotateRow,
+            landscapePrefRow,
+            autoDismissAfterPlayedRow,
+            promptDeleteAfterPlayedRow,
+            defaultSpeedRow,
+        ], axis: .vertical, alignment: .fill)
         
         
         // --- 4. Server Configuration UI ---
@@ -305,6 +329,26 @@ class SettingsViewController: UIViewController {
         }
     }
     
+    private func configureSpeedMenu() {
+        let speeds: [(title: String, value: Float)] = [
+            ("0.5x", 0.5),
+            ("1.0x", 1.0),
+            ("1.25x", 1.25),
+            ("1.5x", 1.5),
+            ("2.0x", 2.0),
+        ]
+        let currentSpeed = ConfigManager.shared.defaultPlaybackSpeed
+        let actions = speeds.map { speed in
+            UIAction(
+                title: speed.title,
+                state: abs(speed.value - currentSpeed) < 0.01 ? .on : .off
+            ) { _ in
+                ConfigManager.shared.defaultPlaybackSpeed = speed.value
+            }
+        }
+        defaultSpeedButton.menu = UIMenu(children: actions)
+    }
+    
     private func loadCurrentConfig() {
         let config = ConfigManager.shared
         schemeControl.selectedSegmentIndex = config.scheme == "https" ? 1 : 0
@@ -319,6 +363,7 @@ class SettingsViewController: UIViewController {
         promptDeleteAfterPlayedSwitch.isOn = config.promptDeleteAfterPlayed
         updateLandscapePreferenceUI()
         updatePromptDeleteAfterPlayedUI()
+        configureSpeedMenu()
     }
     
     // MARK: - Auto-Saving Actions
