@@ -21,6 +21,10 @@ class ResumablePlayerViewController: AVPlayerViewController, UIGestureRecognizer
     private var rateObservation: NSKeyValueObservation?
     private var statusObservation: NSKeyValueObservation?
     
+    private var isLocalPlayback: Bool {
+        return mediaItem?.isOffline == true && mediaItem?.localVideoPath != nil
+    }
+    
     deinit {
         NotificationCenter.default.removeObserver(self)
         rateObservation?.invalidate()
@@ -37,17 +41,11 @@ class ResumablePlayerViewController: AVPlayerViewController, UIGestureRecognizer
             object: nil
         )
         
-        let swipeRight = UISwipeGestureRecognizer(target: self, action: #selector(handleSwipeRight))
-        swipeRight.direction = .right
-        swipeRight.cancelsTouchesInView = false
-        swipeRight.delegate = self
-        view.addGestureRecognizer(swipeRight)
-        
-        let swipeLeft = UISwipeGestureRecognizer(target: self, action: #selector(handleSwipeLeft))
-        swipeLeft.direction = .left
-        swipeLeft.cancelsTouchesInView = false
-        swipeLeft.delegate = self
-        view.addGestureRecognizer(swipeLeft)
+        let doubleTap = UITapGestureRecognizer(target: self, action: #selector(handleDoubleTap(_:)))
+        doubleTap.numberOfTapsRequired = 2
+        doubleTap.cancelsTouchesInView = false
+        doubleTap.delegate = self
+        view.addGestureRecognizer(doubleTap)
         
         setupPlayerObservers()
     }
@@ -65,7 +63,7 @@ class ResumablePlayerViewController: AVPlayerViewController, UIGestureRecognizer
         guard let player = player else { return }
         
         if player.rate > 0 {
-            lastActiveRate = player.rate
+            lastActiveRate = isLocalPlayback ? player.rate : min(player.rate, 2.0)
         }
         
         statusObservation = player.observe(\.timeControlStatus, options: [.initial, .old, .new]) { [weak self] player, _ in
@@ -77,10 +75,17 @@ class ResumablePlayerViewController: AVPlayerViewController, UIGestureRecognizer
                     self.didChangeRateWhilePaused = false
                 }
             case .playing:
-                if let cached = self.pausedRate,
-                   !self.didChangeRateWhilePaused,
-                   cached > 2.0,
-                   abs(player.rate - cached) > 0.01 {
+                // Enforce 2.0x cap on streaming videos even if default speed > 2.0x
+                if !self.isLocalPlayback && player.rate > 2.0 {
+                    self.isRestoringPausedRate = true
+                    player.rate = 2.0
+                    self.lastActiveRate = 2.0
+                    self.isRestoringPausedRate = false
+                } else if self.isLocalPlayback,
+                          let cached = self.pausedRate,
+                          !self.didChangeRateWhilePaused,
+                          cached > 2.0,
+                          abs(player.rate - cached) > 0.01 {
                     self.isRestoringPausedRate = true
                     player.rate = cached
                     self.lastActiveRate = cached
@@ -105,13 +110,20 @@ class ResumablePlayerViewController: AVPlayerViewController, UIGestureRecognizer
                 if newRate == 0, let oldRate = change.oldValue, oldRate > 0 {
                     self.pausedRate = oldRate
                 } else if newRate > 0 {
-                    // User explicitly picked a speed while paused; resume at that new rate
-                    self.pausedRate = newRate
+                    let clampedRate = self.isLocalPlayback ? newRate : min(newRate, 2.0)
+                    self.pausedRate = clampedRate
                     self.didChangeRateWhilePaused = true
-                    self.lastActiveRate = newRate
+                    self.lastActiveRate = clampedRate
                 }
             } else if newRate > 0 {
-                self.lastActiveRate = newRate
+                if !self.isLocalPlayback && newRate > 2.0 {
+                    self.isRestoringPausedRate = true
+                    player.rate = 2.0
+                    self.lastActiveRate = 2.0
+                    self.isRestoringPausedRate = false
+                } else {
+                    self.lastActiveRate = newRate
+                }
             }
         }
     }
@@ -119,13 +131,28 @@ class ResumablePlayerViewController: AVPlayerViewController, UIGestureRecognizer
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
         return true
     }
-
-    @objc private func handleSwipeRight(_ gesture: UISwipeGestureRecognizer) {
+    
+    @objc private func handleDoubleTap(_ gesture: UITapGestureRecognizer) {
         guard gesture.state == .ended,
               let player = player,
               player.rate > 0 else { return }
-
-        let isLocal = mediaItem?.isOffline == true && mediaItem?.localVideoPath != nil
+        
+        let width = view.bounds.width
+        guard width > 0 else { return }
+        
+        let x = gesture.location(in: view).x
+        let leftBoundary = width / 3.0
+        let rightBoundary = width * (2.0 / 3.0)
+        
+        if x >= rightBoundary {
+            increaseSpeed(for: player)
+        } else if x <= leftBoundary {
+            decreaseSpeed(for: player)
+        }
+    }
+    
+    private func increaseSpeed(for player: AVPlayer) {
+        let isLocal = isLocalPlayback
         let maxRate: Float = isLocal ? 5.0 : 2.0
         
         let nextRate = min(player.rate + 0.25, maxRate)
@@ -142,11 +169,7 @@ class ResumablePlayerViewController: AVPlayerViewController, UIGestureRecognizer
         }
     }
     
-    @objc private func handleSwipeLeft(_ gesture: UISwipeGestureRecognizer) {
-        guard gesture.state == .ended,
-              let player = player,
-              player.rate > 0 else { return }
-
+    private func decreaseSpeed(for player: AVPlayer) {
         let minRate: Float = 0.25
         
         let nextRate = max(player.rate - 0.25, minRate)
