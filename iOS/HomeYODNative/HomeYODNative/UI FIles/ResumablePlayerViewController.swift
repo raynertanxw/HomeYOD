@@ -8,7 +8,7 @@
 import UIKit
 import AVKit
 
-class ResumablePlayerViewController: AVPlayerViewController {
+class ResumablePlayerViewController: AVPlayerViewController, UIGestureRecognizerDelegate {
     var mediaItem: MediaItem?
     var isPortraitVideo: Bool = false
     var onFinishedPlaying: ((MediaItem) -> Void)?
@@ -28,6 +28,60 @@ class ResumablePlayerViewController: AVPlayerViewController {
             name: .AVPlayerItemDidPlayToEndTime,
             object: nil
         )
+        
+        let swipeRight = UISwipeGestureRecognizer(target: self, action: #selector(handleSwipeRight))
+        swipeRight.direction = .right
+        swipeRight.cancelsTouchesInView = false
+        swipeRight.delegate = self
+        view.addGestureRecognizer(swipeRight)
+        
+        let swipeLeft = UISwipeGestureRecognizer(target: self, action: #selector(handleSwipeLeft))
+        swipeLeft.direction = .left
+        swipeLeft.cancelsTouchesInView = false
+        swipeLeft.delegate = self
+        view.addGestureRecognizer(swipeLeft)
+    }
+    
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+        return true
+    }
+
+    @objc private func handleSwipeRight(_ gesture: UISwipeGestureRecognizer) {
+        guard gesture.state == .ended,
+              let player = player,
+              player.rate > 0 else { return }
+
+        let isLocal = mediaItem?.isOffline == true && mediaItem?.localVideoPath != nil
+        let maxRate: Float = isLocal ? 10.0 : 2.0
+        
+        let nextRate = min(player.rate + 0.25, maxRate)
+        if player.rate < nextRate {
+            player.rate = nextRate
+            showToast(message: String(format: "Speed: %.3gx", nextRate))
+        } else {
+            if isLocal {
+                showToast(message: String(format: "Speed: %.3gx (MAX)", player.rate), duration: 1.5)
+            } else {
+                showToast(message: String(format: "Speed: %.3gx (STREAM MAX)", player.rate), duration: 1.5)
+            }
+        }
+    }
+    
+    @objc private func handleSwipeLeft(_ gesture: UISwipeGestureRecognizer) {
+        guard gesture.state == .ended,
+              let player = player,
+              player.rate > 0 else { return }
+
+        let isLocal = mediaItem?.isOffline == true && mediaItem?.localVideoPath != nil
+        let minRate: Float = 0.25
+        
+        let nextRate = max(player.rate - 0.25, minRate)
+        if player.rate > nextRate {
+            player.rate = nextRate
+            showToast(message: String(format: "Speed: %.3gx", nextRate))
+        } else {
+            showToast(message: String(format: "Speed: %.3gx (MIN)", player.rate), duration: 1.5)
+        }
     }
     
     @objc private func playerDidFinishPlaying(_ notification: Notification) {
