@@ -191,6 +191,15 @@ class LibraryViewController: UIViewController, UISearchBarDelegate, UICollection
                 DispatchQueue.main.async { self?.refreshControl.endRefreshing() }
             }
             
+            if let error = error {
+                let nsError = error as NSError
+                guard nsError.code != NSURLErrorCancelled else { return }
+                DispatchQueue.main.async {
+                    self?.showToast(message: "Network error: \(error.localizedDescription)", duration: 3.0)
+                }
+                return
+            }
+            
             guard let data = data else { return }
             DispatchQueue.main.async {
                 guard let self = self else { return }
