@@ -39,6 +39,7 @@ class OnboardingViewController: UIViewController {
         host.borderStyle = .roundedRect
         host.autocapitalizationType = .none
         host.autocorrectionType = .no
+        host.returnKeyType = .next
         return host
     }()
     
@@ -69,28 +70,113 @@ class OnboardingViewController: UIViewController {
         return stack
     }()
     
+    private let scrollView: UIScrollView = {
+        let scroll = UIScrollView()
+        scroll.keyboardDismissMode = .interactive
+        scroll.alwaysBounceVertical = true
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        return scroll
+    }()
+    
+    private let contentView: UIView = {
+        let v = UIView()
+        v.translatesAutoresizingMaskIntoConstraints = false
+        return v
+    }()
+    
+    private var activeField: UIView?
+    
     var onComplete: (() -> Void)?
 
     override func viewDidLoad() {
         super.viewDidLoad()
         setupUI()
+        setupKeyboardObservers()
+    }
+    
+    deinit {
+        NotificationCenter.default.removeObserver(self)
     }
     
     private func setupUI() {
         view.backgroundColor = .systemBackground
         isModalInPresentation = true // NOTE: Prevent swipe-to-dismiss
         
+        hostField.delegate = self
+        portField.delegate = self
         saveButton.addTarget(self, action: #selector(saveTapped), for: .touchUpInside)
 
-        view.addSubview(mainStack)
+        view.addSubview(scrollView)
+        scrollView.addSubview(contentView)
+        contentView.addSubview(mainStack)
+        
+        let safe = view.safeAreaLayoutGuide
+        let minHeightConstraint = contentView.heightAnchor.constraint(greaterThanOrEqualTo: safe.heightAnchor)
+        let centerYConstraint = mainStack.centerYAnchor.constraint(equalTo: contentView.centerYAnchor)
+        centerYConstraint.priority = .defaultHigh
         
         NSLayoutConstraint.activate([
-            mainStack.centerYAnchor.constraint(equalTo: view.centerYAnchor),
-            mainStack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 32),
-            mainStack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -32),
+            scrollView.topAnchor.constraint(equalTo: safe.topAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: safe.bottomAnchor),
+            scrollView.leadingAnchor.constraint(equalTo: safe.leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
+            
+            contentView.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor),
+            contentView.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor),
+            contentView.leadingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.leadingAnchor),
+            contentView.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor),
+            contentView.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
+            minHeightConstraint,
+            
+            mainStack.topAnchor.constraint(greaterThanOrEqualTo: contentView.topAnchor, constant: 24),
+            mainStack.bottomAnchor.constraint(lessThanOrEqualTo: contentView.bottomAnchor, constant: -24),
+            centerYConstraint,
+            mainStack.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 32),
+            mainStack.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -32),
             
             saveButton.heightAnchor.constraint(equalToConstant: 50)
         ])
+        
+        let tapGesture = UITapGestureRecognizer(target: self, action: #selector(dismissKeyboard))
+        tapGesture.cancelsTouchesInView = false
+        view.addGestureRecognizer(tapGesture)
+    }
+    
+    private func setupKeyboardObservers() {
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(keyboardWillChangeFrame(_:)),
+            name: UIResponder.keyboardWillChangeFrameNotification,
+            object: nil
+        )
+    }
+    
+    @objc private func dismissKeyboard() {
+        view.endEditing(true)
+    }
+    
+    @objc private func keyboardWillChangeFrame(_ notification: Notification) {
+        guard let userInfo = notification.userInfo,
+              let endFrameValue = userInfo[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue else { return }
+        
+        let endFrameInView = view.convert(endFrameValue.cgRectValue, from: nil)
+        let intersection = view.bounds.intersection(endFrameInView)
+        let bottomInset = intersection.isNull ? 0 : max(0, intersection.height - view.safeAreaInsets.bottom)
+        
+        let duration = userInfo[UIResponder.keyboardAnimationDurationUserInfoKey] as? TimeInterval ?? 0.25
+        let curveRaw = userInfo[UIResponder.keyboardAnimationCurveUserInfoKey] as? UInt ?? UInt(UIView.AnimationCurve.easeInOut.rawValue)
+        let options = UIView.AnimationOptions(rawValue: curveRaw << 16)
+        
+        UIView.animate(withDuration: duration, delay: 0, options: options) {
+            self.scrollView.contentInset.bottom = bottomInset
+            self.scrollView.verticalScrollIndicatorInsets.bottom = bottomInset
+            self.view.layoutIfNeeded()
+        } completion: { _ in
+            if let activeField = self.activeField, bottomInset > 0 {
+                let rectInScroll = activeField.convert(activeField.bounds.insetBy(dx: 0, dy: -16), to: self.scrollView)
+                self.scrollView.scrollRectToVisible(rectInScroll, animated: true)
+            }
+        }
     }
     
     @objc private func saveTapped() {
@@ -109,5 +195,26 @@ class OnboardingViewController: UIViewController {
         config.port = port.trimmingCharacters(in: .whitespacesAndNewlines)
         
         onComplete?()
+    }
+}
+
+extension OnboardingViewController: UITextFieldDelegate {
+    func textFieldDidBeginEditing(_ textField: UITextField) {
+        activeField = textField
+    }
+    
+    func textFieldDidEndEditing(_ textField: UITextField) {
+        if activeField == textField {
+            activeField = nil
+        }
+    }
+    
+    func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+        if textField == hostField {
+            portField.becomeFirstResponder()
+        } else {
+            textField.resignFirstResponder()
+        }
+        return true
     }
 }
