@@ -8,10 +8,36 @@
 import UIKit
 import AVKit
 
-class ResumablePlayerViewController: AVPlayerViewController, UIGestureRecognizerDelegate {
+class ResumablePlayerViewController: AVPlayerViewController {
     var mediaItem: MediaItem?
     var isPortraitVideo: Bool = false
     var onFinishedPlaying: ((MediaItem) -> Void)?
+    
+    private let maxEdgeWidth: CGFloat = 80.0
+    private let leftFraction: CGFloat = 1.0 / 5.0
+    private let rightFraction: CGFloat = 1.0 / 5.0
+    private let heightFraction: CGFloat = 2.0 / 5.0
+
+    private var leftZoneWidthConstraint: NSLayoutConstraint?
+    private var rightZoneWidthConstraint: NSLayoutConstraint?
+    private var leftZoneHeightConstraint: NSLayoutConstraint?
+    private var rightZoneHeightConstraint: NSLayoutConstraint?
+    
+    private let leftSpeedZoneView: UIView = {
+        let v = UIView()
+        v.backgroundColor = .clear
+        v.alpha = 1.0
+        v.isUserInteractionEnabled = true
+        return v
+    }()
+    
+    private let rightSpeedZoneView: UIView = {
+        let v = UIView()
+        v.backgroundColor = .clear
+        v.alpha = 1.0
+        v.isUserInteractionEnabled = true
+        return v
+    }()
     
     private var didFinishToEnd = false
     private var lastActiveRate: Float = ConfigManager.shared.defaultPlaybackSpeed
@@ -41,13 +67,71 @@ class ResumablePlayerViewController: AVPlayerViewController, UIGestureRecognizer
             object: nil
         )
         
-        let doubleTap = UITapGestureRecognizer(target: self, action: #selector(handleDoubleTap(_:)))
-        doubleTap.numberOfTapsRequired = 2
-        doubleTap.cancelsTouchesInView = false
-        doubleTap.delegate = self
-        view.addGestureRecognizer(doubleTap)
-        
+        setupSpeedZoneOverlays()
         setupPlayerObservers()
+    }
+    
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        
+        let width = view.bounds.width
+        let height = view.bounds.height
+        if width > 0 {
+            leftZoneWidthConstraint?.constant = min(width * leftFraction, maxEdgeWidth)
+            rightZoneWidthConstraint?.constant = min(width * rightFraction, maxEdgeWidth)
+        }
+        if height > 0 {
+            let zoneHeight = height * heightFraction
+            leftZoneHeightConstraint?.constant = zoneHeight
+            rightZoneHeightConstraint?.constant = zoneHeight
+        }
+        
+        view.bringSubviewToFront(leftSpeedZoneView)
+        view.bringSubviewToFront(rightSpeedZoneView)
+    }
+    
+    private func setupSpeedZoneOverlays() {
+        leftSpeedZoneView.translatesAutoresizingMaskIntoConstraints = false
+        rightSpeedZoneView.translatesAutoresizingMaskIntoConstraints = false
+        
+        view.addSubview(leftSpeedZoneView)
+        view.addSubview(rightSpeedZoneView)
+        
+        let initialWidth = view.bounds.width > 0 ? view.bounds.width : 390
+        let initialHeight = view.bounds.height > 0 ? view.bounds.height : 844
+        let initialZoneHeight = initialHeight * heightFraction
+        
+        let leftW = leftSpeedZoneView.widthAnchor.constraint(equalToConstant: min(initialWidth * leftFraction, maxEdgeWidth))
+        let rightW = rightSpeedZoneView.widthAnchor.constraint(equalToConstant: min(initialWidth * rightFraction, maxEdgeWidth))
+        let leftH = leftSpeedZoneView.heightAnchor.constraint(equalToConstant: initialZoneHeight)
+        let rightH = rightSpeedZoneView.heightAnchor.constraint(equalToConstant: initialZoneHeight)
+        
+        leftZoneWidthConstraint = leftW
+        rightZoneWidthConstraint = rightW
+        leftZoneHeightConstraint = leftH
+        rightZoneHeightConstraint = rightH
+        
+        NSLayoutConstraint.activate([
+            leftSpeedZoneView.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            leftSpeedZoneView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            leftW,
+            leftH,
+            
+            rightSpeedZoneView.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            rightSpeedZoneView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            rightW,
+            rightH
+        ])
+        
+        let leftDoubleTap = UITapGestureRecognizer(target: self, action: #selector(handleLeftDoubleTap(_:)))
+        leftDoubleTap.numberOfTapsRequired = 2
+        leftDoubleTap.cancelsTouchesInView = true
+        leftSpeedZoneView.addGestureRecognizer(leftDoubleTap)
+        
+        let rightDoubleTap = UITapGestureRecognizer(target: self, action: #selector(handleRightDoubleTap(_:)))
+        rightDoubleTap.numberOfTapsRequired = 2
+        rightDoubleTap.cancelsTouchesInView = true
+        rightSpeedZoneView.addGestureRecognizer(rightDoubleTap)
     }
     
     override var player: AVPlayer? {
@@ -128,27 +212,18 @@ class ResumablePlayerViewController: AVPlayerViewController, UIGestureRecognizer
         }
     }
     
-    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
-        return true
-    }
-    
-    @objc private func handleDoubleTap(_ gesture: UITapGestureRecognizer) {
+    @objc private func handleLeftDoubleTap(_ gesture: UITapGestureRecognizer) {
         guard gesture.state == .ended,
               let player = player,
               player.rate > 0 else { return }
-        
-        let width = view.bounds.width
-        guard width > 0 else { return }
-        
-        let x = gesture.location(in: view).x
-        let leftBoundary = width / 3.0
-        let rightBoundary = width * (2.0 / 3.0)
-        
-        if x >= rightBoundary {
-            increaseSpeed(for: player)
-        } else if x <= leftBoundary {
-            decreaseSpeed(for: player)
-        }
+        decreaseSpeed(for: player)
+    }
+    
+    @objc private func handleRightDoubleTap(_ gesture: UITapGestureRecognizer) {
+        guard gesture.state == .ended,
+              let player = player,
+              player.rate > 0 else { return }
+        increaseSpeed(for: player)
     }
     
     private func increaseSpeed(for player: AVPlayer) {
