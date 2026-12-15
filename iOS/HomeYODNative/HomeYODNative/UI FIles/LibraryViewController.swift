@@ -7,7 +7,7 @@
 
 import UIKit
 
-class LibraryViewController: UIViewController, UISearchBarDelegate, UICollectionViewDataSource, UICollectionViewDelegate {
+class LibraryViewController: UIViewController, UISearchBarDelegate, UICollectionViewDataSource, UICollectionViewDelegate, UIGestureRecognizerDelegate {
     
     private lazy var collectionView: UICollectionView = {
         let layout = UICollectionViewCompositionalLayout { (sectionIndex, layoutEnvironment) -> NSCollectionLayoutSection? in
@@ -109,6 +109,11 @@ class LibraryViewController: UIViewController, UISearchBarDelegate, UICollection
         view.backgroundColor = .systemBackground
         
         searchBar.delegate = self
+        configureSearchKeyboardToolbar()
+        let dismissTap = UITapGestureRecognizer(target: self, action: #selector(dismissKeyboardIfNeeded))
+        dismissTap.cancelsTouchesInView = false
+        dismissTap.delegate = self
+        view.addGestureRecognizer(dismissTap)
         
         filterButton.addTarget(self, action: #selector(toggleOfflineFilter), for: .touchUpInside)
         
@@ -177,6 +182,30 @@ class LibraryViewController: UIViewController, UISearchBarDelegate, UICollection
     
     @objc private func handleManualRefresh() {
         syncWithServer(query: searchBar.text ?? "")
+    }
+    
+    private func configureSearchKeyboardToolbar() {
+        let toolbar = UIToolbar()
+        toolbar.sizeToFit()
+        let flexSpace = UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil)
+        let doneButton = UIBarButtonItem(barButtonSystemItem: .done, target: self, action: #selector(dismissSearchKeyboard))
+        toolbar.items = [flexSpace, doneButton]
+        searchBar.inputAccessoryView = toolbar
+    }
+    
+    @objc private func dismissSearchKeyboard() {
+        searchBar.resignFirstResponder()
+    }
+    
+    @objc private func dismissKeyboardIfNeeded(_ gesture: UITapGestureRecognizer) {
+        let location = gesture.location(in: view)
+        if !searchBar.frame.contains(location) {
+            searchBar.resignFirstResponder()
+        }
+    }
+    
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+        return true
     }
     
     private func syncWithServer(query: String = "") {
@@ -249,6 +278,7 @@ class LibraryViewController: UIViewController, UISearchBarDelegate, UICollection
     }
     
     @objc private func toggleOfflineFilter() {
+        searchBar.resignFirstResponder()
         isOfflineOnly.toggle()
         let iconName = isOfflineOnly ? "arrow.down.circle.fill" : "arrow.down.circle"
         let symbolConfig = UIImage.SymbolConfiguration(pointSize: 26, weight: .regular)
