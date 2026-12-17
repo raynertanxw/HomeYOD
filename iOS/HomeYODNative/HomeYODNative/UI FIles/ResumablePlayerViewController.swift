@@ -17,7 +17,7 @@ class ResumablePlayerViewController: AVPlayerViewController {
     private let leftFraction: CGFloat = 1.0 / 5.0
     private let rightFraction: CGFloat = 1.0 / 5.0
     private let heightFraction: CGFloat = 2.0 / 5.0
-
+    
     private var leftZoneWidthConstraint: NSLayoutConstraint?
     private var rightZoneWidthConstraint: NSLayoutConstraint?
     private var leftZoneHeightConstraint: NSLayoutConstraint?
@@ -146,8 +146,9 @@ class ResumablePlayerViewController: AVPlayerViewController {
         
         guard let player = player else { return }
         
+        let maxAllowed: Float = isLocalPlayback ? 5.0 : 2.0
         if player.rate > 0 {
-            lastActiveRate = isLocalPlayback ? player.rate : min(player.rate, 2.0)
+            lastActiveRate = min(player.rate, maxAllowed)
         }
         
         statusObservation = player.observe(\.timeControlStatus, options: [.initial, .old, .new]) { [weak self] player, _ in
@@ -159,23 +160,22 @@ class ResumablePlayerViewController: AVPlayerViewController {
                     self.didChangeRateWhilePaused = false
                 }
             case .playing:
-                // Enforce 2.0x cap on streaming videos even if default speed > 2.0x
-                if !self.isLocalPlayback && player.rate > 2.0 {
+                let cap: Float = self.isLocalPlayback ? 5.0 : 2.0
+                if let cached = self.pausedRate, !self.didChangeRateWhilePaused {
+                    let targetRate = min(cached, cap)
+                    if abs(player.rate - targetRate) > 0.01 {
+                        self.isRestoringPausedRate = true
+                        player.rate = targetRate
+                        self.isRestoringPausedRate = false
+                    }
+                    self.lastActiveRate = targetRate
+                } else if !self.isLocalPlayback && player.rate > 2.0 {
                     self.isRestoringPausedRate = true
                     player.rate = 2.0
+                    self.isRestoringPausedRate = false
                     self.lastActiveRate = 2.0
-                    self.isRestoringPausedRate = false
-                } else if self.isLocalPlayback,
-                          let cached = self.pausedRate,
-                          !self.didChangeRateWhilePaused,
-                          cached > 2.0,
-                          abs(player.rate - cached) > 0.01 {
-                    self.isRestoringPausedRate = true
-                    player.rate = cached
-                    self.lastActiveRate = cached
-                    self.isRestoringPausedRate = false
                 } else if player.rate > 0 {
-                    self.lastActiveRate = player.rate
+                    self.lastActiveRate = min(player.rate, cap)
                 }
                 self.pausedRate = nil
                 self.didChangeRateWhilePaused = false
@@ -194,7 +194,7 @@ class ResumablePlayerViewController: AVPlayerViewController {
                 if newRate == 0, let oldRate = change.oldValue, oldRate > 0 {
                     self.pausedRate = oldRate
                 } else if newRate > 0 {
-                    let clampedRate = self.isLocalPlayback ? newRate : min(newRate, 2.0)
+                    let clampedRate = self.isLocalPlayback ? min(newRate, 5.0) : min(newRate, 2.0)
                     self.pausedRate = clampedRate
                     self.didChangeRateWhilePaused = true
                     self.lastActiveRate = clampedRate
@@ -203,8 +203,8 @@ class ResumablePlayerViewController: AVPlayerViewController {
                 if !self.isLocalPlayback && newRate > 2.0 {
                     self.isRestoringPausedRate = true
                     player.rate = 2.0
-                    self.lastActiveRate = 2.0
                     self.isRestoringPausedRate = false
+                    self.lastActiveRate = 2.0
                 } else {
                     self.lastActiveRate = newRate
                 }
@@ -214,46 +214,58 @@ class ResumablePlayerViewController: AVPlayerViewController {
     
     @objc private func handleLeftDoubleTap(_ gesture: UITapGestureRecognizer) {
         guard gesture.state == .ended,
-              let player = player,
-              player.rate > 0 else { return }
+              let player = player else { return }
         decreaseSpeed(for: player)
     }
     
     @objc private func handleRightDoubleTap(_ gesture: UITapGestureRecognizer) {
         guard gesture.state == .ended,
-              let player = player,
-              player.rate > 0 else { return }
+              let player = player else { return }
         increaseSpeed(for: player)
     }
     
     private func increaseSpeed(for player: AVPlayer) {
         let isLocal = isLocalPlayback
         let maxRate: Float = isLocal ? 5.0 : 2.0
+        let baseRate = player.rate > 0 ? player.rate : (pausedRate ?? lastActiveRate)
         
-        let nextRate = min(player.rate + 0.25, maxRate)
-        if player.rate < nextRate {
-            player.rate = nextRate
+        let nextRate = min(baseRate + 0.25, maxRate)
+        if baseRate < nextRate {
+            if player.timeControlStatus == .paused {
+                pausedRate = nextRate
+                didChangeRateWhilePaused = true
+            } else {
+                player.rate = nextRate
+            }
             lastActiveRate = nextRate
             showToast(message: String(format: "Speed: %.3gx", nextRate))
         } else {
+            let reportedRate = player.rate > 0 ? player.rate : baseRate
             if isLocal {
-                showToast(message: String(format: "Speed: %.3gx (MAX)", player.rate), duration: 1.5)
+                showToast(message: String(format: "Speed: %.3gx (MAX)", reportedRate), duration: 1.5)
             } else {
-                showToast(message: String(format: "Speed: %.3gx (STREAM MAX)", player.rate), duration: 1.5)
+                showToast(message: String(format: "Speed: %.3gx (STREAM MAX)", reportedRate), duration: 1.5)
             }
         }
     }
     
     private func decreaseSpeed(for player: AVPlayer) {
         let minRate: Float = 0.25
+        let baseRate = player.rate > 0 ? player.rate : (pausedRate ?? lastActiveRate)
         
-        let nextRate = max(player.rate - 0.25, minRate)
-        if player.rate > nextRate {
-            player.rate = nextRate
+        let nextRate = max(baseRate - 0.25, minRate)
+        if baseRate > nextRate {
+            if player.timeControlStatus == .paused {
+                pausedRate = nextRate
+                didChangeRateWhilePaused = true
+            } else {
+                player.rate = nextRate
+            }
             lastActiveRate = nextRate
             showToast(message: String(format: "Speed: %.3gx", nextRate))
         } else {
-            showToast(message: String(format: "Speed: %.3gx (MIN)", player.rate), duration: 1.5)
+            let reportedRate = player.rate > 0 ? player.rate : baseRate
+            showToast(message: String(format: "Speed: %.3gx (MIN)", reportedRate), duration: 1.5)
         }
     }
     
