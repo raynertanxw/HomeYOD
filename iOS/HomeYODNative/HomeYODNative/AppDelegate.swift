@@ -12,11 +12,19 @@ import AVFoundation
 class AppDelegate: UIResponder, UIApplicationDelegate {
     
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        let session = AVAudioSession.sharedInstance()
         do {
-            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
-            try AVAudioSession.sharedInstance().setActive(true)
+            try session.setCategory(.playback, mode: .moviePlayback)
         } catch {
             print("Failed to set audio session category: \(error)")
+        }
+        
+        DispatchQueue.global(qos: .userInitiated).async {
+            do {
+                try session.setActive(true)
+            } catch {
+                print("Failed to activate audio session: \(error)")
+            }
         }
         
         OfflineManager.shared.wakeUp()
