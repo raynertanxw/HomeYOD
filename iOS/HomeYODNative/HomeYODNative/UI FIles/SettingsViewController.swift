@@ -127,6 +127,24 @@ class SettingsViewController: UIViewController {
         btn.setContentHuggingPriority(.required, for: .horizontal)
         return btn
     }()
+    private let defaultStreamSpeedLabel: UILabel = {
+        let label = UILabel()
+        label.text = "Default Stream Speed"
+        label.font = .systemFont(ofSize: 16, weight: .medium)
+        label.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        return label
+    }()
+    private let defaultStreamSpeedButton: UIButton = {
+        var config = UIButton.Configuration.gray()
+        config.cornerStyle = .medium
+        config.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12)
+        let btn = UIButton(configuration: config)
+        btn.showsMenuAsPrimaryAction = true
+        btn.changesSelectionAsPrimaryAction = true
+        btn.setContentHuggingPriority(.required, for: .horizontal)
+        return btn
+    }()
+
     
     // MARK: - UI Components: Server Configuration
     private let serverSectionLabel: UILabel = {
@@ -223,6 +241,7 @@ class SettingsViewController: UIViewController {
         let promptDeleteAfterPlayedRow = createStackView([promptDeleteAfterPlayedLabel, promptDeleteAfterPlayedSwitch], axis: .horizontal)
         promptDeleteAfterPlayedSwitch.addTarget(self, action: #selector(promptDeleteAfterPlayedToggled), for: .valueChanged)
         let defaultSpeedRow = createStackView([defaultSpeedLabel, defaultSpeedButton], axis: .horizontal)
+        let defaultStreamSpeedRow = createStackView([defaultStreamSpeedLabel, defaultStreamSpeedButton], axis: .horizontal)
         let playbackStack = createStackView([
             playbackSectionLabel,
             smartRotateRow,
@@ -230,6 +249,7 @@ class SettingsViewController: UIViewController {
             autoDismissAfterPlayedRow,
             promptDeleteAfterPlayedRow,
             defaultSpeedRow,
+            defaultStreamSpeedRow,
         ], axis: .vertical, alignment: .fill)
         
         
@@ -329,7 +349,7 @@ class SettingsViewController: UIViewController {
         }
     }
     
-    private func configureSpeedMenu() {
+    private func configureSpeedMenus() {
         let speeds: [(title: String, value: Float)] = [
             ("0.5x", 0.5),
             ("1.0x", 1.0),
@@ -347,6 +367,25 @@ class SettingsViewController: UIViewController {
             }
         }
         defaultSpeedButton.menu = UIMenu(children: actions)
+        
+        let streamSpeeds: [(title: String, value: Float)] = [
+            ("0.5x", 0.5),
+            ("1.0x", 1.0),
+            ("1.25x", 1.25),
+            ("1.5x", 1.5),
+            ("2.0x", 2.0),
+        ]
+        let currentStreamSpeed = ConfigManager.shared.defaultStreamPlaybackSpeed
+        let streamActions = streamSpeeds.map { streamSpeed in
+            UIAction(
+                title: streamSpeed.title,
+                state: abs(streamSpeed.value - currentStreamSpeed) < 0.01 ? .on : .off
+            ) { _ in
+                ConfigManager.shared.defaultStreamPlaybackSpeed = streamSpeed.value
+            }
+        }
+        defaultStreamSpeedButton.menu = UIMenu(children: streamActions)
+
     }
     
     private func loadCurrentConfig() {
@@ -363,7 +402,7 @@ class SettingsViewController: UIViewController {
         promptDeleteAfterPlayedSwitch.isOn = config.promptDeleteAfterPlayed
         updateLandscapePreferenceUI()
         updatePromptDeleteAfterPlayedUI()
-        configureSpeedMenu()
+        configureSpeedMenus()
     }
     
     // MARK: - Auto-Saving Actions

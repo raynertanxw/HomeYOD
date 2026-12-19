@@ -41,7 +41,8 @@ class ConfigManager {
     private let autoDismissAfterPlayedKey = "auto_dimiss_after_played"
     private let promptDeleteAfterPlayedKey = "prompt_delete_after_played"
     private let defaultPlaybackSpeedKey = "default_playback_speed"
-    
+    private let defaultStreamPlaybackSpeedKey = "default_stream_playback_speed"
+
     var smartRotateEnabled: Bool {
         get { UserDefaults.standard.object(forKey: smartRotateKey) as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: smartRotateKey) }
@@ -68,6 +69,14 @@ class ConfigManager {
             return stored > 0 ? stored : 1.0
         }
         set { UserDefaults.standard.set(newValue, forKey: defaultPlaybackSpeedKey) }
+    }
+    
+    var defaultStreamPlaybackSpeed: Float {
+        get {
+            guard let stored = UserDefaults.standard.object(forKey: defaultStreamPlaybackSpeedKey) as? Float else { return 1.0 }
+            return stored > 0 ? stored : 1.0
+        }
+        set { UserDefaults.standard.set(newValue, forKey: defaultStreamPlaybackSpeedKey) }
     }
     
     // MARK: - App Settings

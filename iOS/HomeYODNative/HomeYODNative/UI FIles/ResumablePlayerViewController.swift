@@ -40,7 +40,7 @@ class ResumablePlayerViewController: AVPlayerViewController {
     }()
     
     private var didFinishToEnd = false
-    private var lastActiveRate: Float = ConfigManager.shared.defaultPlaybackSpeed
+    private var lastActiveRate: Float = 1.0
     private var pausedRate: Float?
     private var didChangeRateWhilePaused = false
     private var isRestoringPausedRate = false
@@ -89,6 +89,8 @@ class ResumablePlayerViewController: AVPlayerViewController {
         view.bringSubviewToFront(leftSpeedZoneView)
         view.bringSubviewToFront(rightSpeedZoneView)
     }
+    
+    func initialiseSpeed(_ speed: Float) { lastActiveRate = speed }
     
     private func setupSpeedZoneOverlays() {
         leftSpeedZoneView.translatesAutoresizingMaskIntoConstraints = false

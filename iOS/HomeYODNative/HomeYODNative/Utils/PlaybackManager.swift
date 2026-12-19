@@ -38,6 +38,7 @@ class PlaybackManager {
                 presentResumablePlayer(
                     for: item,
                     playerItem: AVPlayerItem(url: localVideoURL),
+                    isLocal: true,
                     from: viewController,
                     onFinishedPlaying: onFinishedPlaying
                 )
@@ -68,6 +69,7 @@ class PlaybackManager {
                         self.presentResumablePlayer(
                             for: item,
                             playerItem: AVPlayerItem(asset: asset),
+                            isLocal: false,
                             from: viewController,
                             onFinishedPlaying: onFinishedPlaying
                         )
@@ -134,6 +136,7 @@ class PlaybackManager {
                     self.presentResumablePlayer(
                         for: item,
                         playerItem: playerItem,
+                        isLocal: isLocal,
                         from: viewController,
                         onFinishedPlaying: onFinishedPlaying
                     )
@@ -153,6 +156,7 @@ class PlaybackManager {
     private func presentResumablePlayer(
         for item: MediaItem,
         playerItem: AVPlayerItem,
+        isLocal: Bool,
         from viewController: UIViewController,
         onFinishedPlaying: ((MediaItem) -> Void)?
     ) {
@@ -164,10 +168,11 @@ class PlaybackManager {
         playerItem.externalMetadata = [titleMetadata]
         
         let player = AVPlayer(playerItem: playerItem)
-        let speed = ConfigManager.shared.defaultPlaybackSpeed
+        let speed = isLocal ? ConfigManager.shared.defaultPlaybackSpeed : ConfigManager.shared.defaultStreamPlaybackSpeed
         player.defaultRate = speed
         
         let vc = ResumablePlayerViewController()
+        vc.initialiseSpeed(speed)
         vc.player = player
         vc.mediaItem = item
         vc.onFinishedPlaying = onFinishedPlaying
